@@ -1,0 +1,51 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Modern gradient with better colors -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#5B73FF;stop-opacity:1" />
+      <stop offset="50%" style="stop-color:#4A5FD1;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#7B4FFF;stop-opacity:1" />
+    </linearGradient>
+
+    <!-- Highlight gradient -->
+    <linearGradient id="highlight" x1="0%" y1="0%" x2="100%" y2="40%">
+      <stop offset="0%" style="stop-color:#FFFFFF;stop-opacity:0.3" />
+      <stop offset="100%" style="stop-color:#FFFFFF;stop-opacity:0.05" />
+    </linearGradient>
+  </defs>
+
+  <!-- Explicit transparent background -->
+  <rect width="1024" height="1024" fill="transparent"/>
+
+  <!-- Main app icon shape with rounded corners -->
+  <rect x="112" y="112" width="800" height="800" rx="175" ry="175"
+        fill="url(#bgGrad)" />
+
+  <!-- Top highlight for depth -->
+  <rect x="132" y="132" width="760" height="380" rx="155" ry="155"
+        fill="url(#highlight)" />
+
+  <!-- Modern 'M' logo -->
+  <g transform="translate(512, 512)">
+    <!-- Left vertical stroke -->
+    <rect x="-170" y="-180" width="28" height="360" rx="14" ry="14"
+          fill="#FFFFFF" />
+
+    <!-- Right vertical stroke -->
+    <rect x="142" y="-180" width="28" height="360" rx="14" ry="14"
+          fill="#FFFFFF" />
+
+    <!-- Left diagonal -->
+    <rect x="-170" y="-180" width="28" height="140" rx="14" ry="14"
+          fill="#FFFFFF"
+          transform="rotate(35 -156 -110)" />
+
+    <!-- Right diagonal -->
+    <rect x="142" y="-180" width="28" height="140" rx="14" ry="14"
+          fill="#FFFFFF"
+          transform="rotate(-35 156 -110)" />
+
+    <!-- Center point -->
+    <circle cx="0" cy="-45" r="16" fill="#FFFFFF" />
+  </g>
+</svg>

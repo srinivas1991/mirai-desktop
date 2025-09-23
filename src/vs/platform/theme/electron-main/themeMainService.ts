@@ -196,6 +196,10 @@ export class ThemeMainService extends Disposable implements IThemeMainService {
 		if (workspace) {
 			splashOverride = { ...this.getWindowSplashOverride() }; // make a copy for modifications
 
+			if (!splashOverride?.layoutInfo?.auxiliarySideBarWidth) {
+				return undefined;
+			}
+
 			const [auxiliarySideBarWidth, workspaceIds] = splashOverride.layoutInfo.auxiliarySideBarWidth;
 			if (splash.layoutInfo?.auxiliarySideBarWidth) {
 				if (auxiliarySideBarWidth !== splash.layoutInfo.auxiliarySideBarWidth) {
@@ -237,9 +241,12 @@ export class ThemeMainService extends Disposable implements IThemeMainService {
 		// Apply workspace specific overrides
 		let auxiliarySideBarWidthOverride: number | undefined;
 		if (workspace) {
-			const [auxiliarySideBarWidth, workspaceIds] = this.getWindowSplashOverride().layoutInfo.auxiliarySideBarWidth;
-			if (workspaceIds.includes(workspace.id)) {
-				auxiliarySideBarWidthOverride = auxiliarySideBarWidth;
+			const splashOverride = this.getWindowSplashOverride();
+			if (splashOverride?.layoutInfo?.auxiliarySideBarWidth) {
+				const [auxiliarySideBarWidth, workspaceIds] = splashOverride.layoutInfo.auxiliarySideBarWidth;
+				if (workspaceIds.includes(workspace.id)) {
+					auxiliarySideBarWidthOverride = auxiliarySideBarWidth;
+				}
 			}
 		}
 

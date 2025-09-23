@@ -177,6 +177,9 @@ import './contrib/emergencyAlert/electron-sandbox/emergencyAlert.contribution.js
 // MCP
 import './contrib/mcp/electron-sandbox/mcp.contribution.js';
 
+// AI Native
+import './contrib/aiNative/browser/aiNativeSimple.contribution.js';
+
 //#endregion
 
 

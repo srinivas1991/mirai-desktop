@@ -10,6 +10,9 @@ import { isMacintosh, isWindows, isLinux, isWeb, isNative } from '../../base/com
 import { ConfigurationMigrationWorkbenchContribution, DynamicWorkbenchSecurityConfiguration, IConfigurationMigrationRegistry, workbenchConfigurationNodeBase, Extensions, ConfigurationKeyValuePairs, problemsConfigurationNodeBase, windowConfigurationNodeBase, DynamicWindowConfiguration } from '../common/configuration.js';
 import { isStandalone } from '../../base/browser/browser.js';
 import { WorkbenchPhase, registerWorkbenchContribution2 } from '../common/contributions.js';
+
+// Import AI Native contribution
+import '../contrib/aiNative/browser/aiNativeSimple.contribution.js';
 import { ActivityBarPosition, EditorActionsLocation, EditorTabsMode, LayoutSettings } from '../services/layout/browser/layoutService.js';
 import { defaultWindowTitle, defaultWindowTitleSeparator } from './parts/titlebar/windowTitle.js';
 import { CustomEditorLabelService } from '../services/editor/common/customEditorLabelService.js';

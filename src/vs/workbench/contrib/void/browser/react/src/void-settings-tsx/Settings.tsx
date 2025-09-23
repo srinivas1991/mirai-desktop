@@ -321,10 +321,10 @@ const SimpleModelSettingsDialog = ({
 
 				{/* Display model recognition status */}
 				<div className="text-sm text-void-fg-3 mb-4">
-					{type === 'default' ? `${modelName} comes packaged with Void, so you shouldn't need to change these settings.`
+					{type === 'default' ? `${modelName} comes packaged with Mirai, so you shouldn't need to change these settings.`
 						: isUnrecognizedModel
-							? `Model not recognized by Void.`
-							: `Void recognizes ${modelName} ("${recognizedModelName}").`}
+							? `Model not recognized by Mirai.`
+							: `Mirai recognizes ${modelName} ("${recognizedModelName}").`}
 				</div>
 
 
@@ -1183,6 +1183,7 @@ export const Settings = () => {
 									<AutoDetectLocalModelsToggle />
 									<RefreshableModels />
 								</ErrorBoundary>
+								<div className='w-full h-[1px] my-4' />
 							</div>
 
 							{/* Local Providers section */}
@@ -1496,7 +1497,7 @@ export const Settings = () => {
 									<h4 className={`text-void-fg-3 mb-4`}>
 										<ChatMarkdownRender inPTag={true} string={`
 System instructions to include with all AI requests.
-Alternatively, place a \`.voidrules\` file in the root of your workspace.
+Alternatively, place a \`.mirairules\` file in the root of your workspace.
 								`} chatMessageLocation={undefined} />
 									</h4>
 									<ErrorBoundary>
