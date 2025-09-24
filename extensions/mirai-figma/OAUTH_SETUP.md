@@ -60,3 +60,4 @@ The OAuth flow is completely transparent to users - they just click "Login with 
 - **"Redirect URI mismatch"**: Ensure your Figma app's redirect URI exactly matches `mirai://mirai.mirai-figma/oauth-callback`
 
 
+

@@ -51,31 +51,31 @@ export enum ThemeSettingDefaults {
 	PRODUCT_ICON_THEME = 'Default',
 }
 
-export const COLOR_THEME_DARK_INITIAL_COLORS = { // Void changed this to match dark+
-	'activityBar.activeBorder': '#ffffff',
-	'activityBar.background': '#333333',
-	'activityBar.border': '#454545',
+export const COLOR_THEME_DARK_INITIAL_COLORS = { // Mirai color theme based on icon design
+	'activityBar.activeBorder': '#6B3FCD',
+	'activityBar.background': '#2A2A3A',
+	'activityBar.border': '#4A5FBD',
 	'activityBar.foreground': '#ffffff',
-	'activityBar.inactiveForeground': '#ffffff66',
-	'editorGroup.border': '#444444',
-	'editorGroupHeader.tabsBackground': '#252526',
-	'editorGroupHeader.tabsBorder': '#252526',
-	'statusBar.background': '#007ACC',
-	'statusBar.border': '#454545',
+	'activityBar.inactiveForeground': '#8A9AEA',
+	'editorGroup.border': '#4A5FBD',
+	'editorGroupHeader.tabsBackground': '#252535',
+	'editorGroupHeader.tabsBorder': '#4A5FBD',
+	'statusBar.background': '#5A4BAD',
+	'statusBar.border': '#6B3FCD',
 	'statusBar.foreground': '#ffffff',
-	'statusBar.noFolderBackground': '#68217A',
-	'tab.activeBackground': '#2D2D2D',
-	'tab.activeBorder': '#ffffff',
-	'tab.activeBorderTop': '#007ACC',
+	'statusBar.noFolderBackground': '#4A5FBD',
+	'tab.activeBackground': '#2D2D3D',
+	'tab.activeBorder': '#6B3FCD',
+	'tab.activeBorderTop': '#6B3FCD',
 	'tab.activeForeground': '#ffffff',
-	'tab.border': '#252526',
-	'textLink.foreground': '#3794ff',
-	'titleBar.activeBackground': '#3C3C3C',
+	'tab.border': '#3B4A9D',
+	'textLink.foreground': '#8A9AEA',
+	'titleBar.activeBackground': '#3B3B4B',
 	'titleBar.activeForeground': '#CCCCCC',
-	'titleBar.border': '#454545',
-	'titleBar.inactiveBackground': '#2C2C2C',
-	'titleBar.inactiveForeground': '#999999',
-	'welcomePage.tileBackground': '#252526'
+	'titleBar.border': '#4A5FBD',
+	'titleBar.inactiveBackground': '#2C2C3C',
+	'titleBar.inactiveForeground': '#8A9AEA',
+	'welcomePage.tileBackground': '#252535'
 };
 
 export const COLOR_THEME_LIGHT_INITIAL_COLORS = {
