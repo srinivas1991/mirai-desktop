@@ -274,14 +274,6 @@ export class JiraWebviewProvider implements vscode.WebviewViewProvider {
 										<p>Create test cases from issues</p>
 									</div>
 								</button>
-
-								<button id="estimate-complexity-btn" class="action-card">
-									<div class="card-icon">⚖️</div>
-									<div class="card-content">
-										<h4>Estimate Work</h4>
-										<p>Get complexity estimates</p>
-									</div>
-								</button>
 							</div>
 
 							<div class="quick-actions">

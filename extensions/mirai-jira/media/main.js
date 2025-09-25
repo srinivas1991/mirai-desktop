@@ -87,13 +87,6 @@
 			});
 		}
 
-		// Estimate Complexity
-		const estimateComplexityBtn = document.getElementById('estimate-complexity-btn');
-		if (estimateComplexityBtn) {
-			estimateComplexityBtn.addEventListener('click', () => {
-				showSelectIssueDialog('estimateComplexity');
-			});
-		}
 
 		// Quick Actions
 		const myIssuesBtn = document.getElementById('my-issues-btn');

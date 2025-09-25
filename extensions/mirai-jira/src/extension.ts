@@ -8,7 +8,10 @@ import { JiraOAuthService } from './services/jiraOAuthService';
 import { GitService } from './services/gitService';
 
 export function activate(context: vscode.ExtensionContext) {
-	console.log('Mirai Jira extension is now active!');
+	console.log('🚀 Mirai Jira extension is now active! - BUILD VERSION: 2024-09-24-22:10');
+	console.log('🔧 Extension features: Jira Issues, Sprint Analysis, Git Integration, AI Features');
+	console.log('🔐 Uses system-wide Mirai authentication (just like GitHub/Microsoft auth)');
+	console.log('📦 Extension path:', context.extensionPath);
 
 	// Initialize services
 	const jiraApi = new JiraApiService();
@@ -48,6 +51,7 @@ export function activate(context: vscode.ExtensionContext) {
 	});
 
 	// Register webview providers
+	console.log('📋 [Extension] Registering webview providers...');
 	context.subscriptions.push(
 		vscode.window.registerWebviewViewProvider('mirai-jira-ai', jiraWebviewProvider, {
 			webviewOptions: {
@@ -60,6 +64,7 @@ export function activate(context: vscode.ExtensionContext) {
 			}
 		})
 	);
+	console.log('✅ [Extension] All webview providers registered successfully');
 
 	// Authentication helper function
 	async function authenticateWithApiToken() {
@@ -326,7 +331,28 @@ export function activate(context: vscode.ExtensionContext) {
 			await jiraChatService.generateCodeFromIssue(issueKey);
 		}),
 
-		vscode.commands.registerCommand('mirai-jira.estimateComplexity', async (issueKey: string) => {
+		vscode.commands.registerCommand('mirai-jira.estimateComplexity', async (treeItem?: any) => {
+			let issueKey: string;
+
+			// If called from tree view context menu, extract issue key from tree item
+			if (treeItem && treeItem.issue && treeItem.issue.key) {
+				issueKey = treeItem.issue.key;
+			} else if (treeItem && typeof treeItem === 'string') {
+				// If called directly with issue key
+				issueKey = treeItem;
+			} else {
+				// If no issue key provided, prompt for one
+				const inputKey = await vscode.window.showInputBox({
+					prompt: 'Enter a Jira issue key to estimate complexity',
+					placeHolder: 'e.g., PROJ-123, AQAAS-7198'
+				});
+
+				if (!inputKey) {
+					return;
+				}
+				issueKey = inputKey;
+			}
+
 			await jiraChatService.estimateIssueComplexity(issueKey);
 		}),
 

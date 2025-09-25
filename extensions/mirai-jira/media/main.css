@@ -640,3 +640,295 @@ body {
 .connection-item:hover .btn-settings {
 	opacity: 1;
 }
+
+/* Mirai Authentication Styles */
+.auth-section {
+	padding: 16px;
+	border-radius: 8px;
+	background: var(--vscode-editor-background);
+	border: 1px solid var(--vscode-panel-border);
+}
+
+.mirai-logo {
+	text-align: center;
+	margin-bottom: 24px;
+}
+
+.mirai-logo h2 {
+	margin: 0 0 4px 0;
+	font-size: 20px;
+	color: var(--vscode-foreground);
+}
+
+.subtitle {
+	margin: 0;
+	font-size: 14px;
+	color: var(--vscode-descriptionForeground);
+}
+
+.auth-benefits {
+	margin-bottom: 24px;
+}
+
+.auth-benefits h3 {
+	margin: 0 0 12px 0;
+	font-size: 16px;
+	color: var(--vscode-foreground);
+}
+
+.auth-benefits ul {
+	margin: 0;
+	padding: 0 0 0 16px;
+	list-style: none;
+}
+
+.auth-benefits li {
+	margin-bottom: 8px;
+	font-size: 14px;
+	color: var(--vscode-foreground);
+}
+
+.auth-actions {
+	margin-bottom: 24px;
+}
+
+.primary-button {
+	width: 100%;
+	padding: 12px;
+	background: var(--vscode-button-background);
+	color: var(--vscode-button-foreground);
+	border: none;
+	border-radius: 6px;
+	font-size: 14px;
+	font-weight: 500;
+	cursor: pointer;
+	transition: background-color 0.2s;
+}
+
+.primary-button:hover {
+	background: var(--vscode-button-hoverBackground);
+}
+
+.secondary-button {
+	width: 100%;
+	padding: 8px 12px;
+	background: var(--vscode-button-secondaryBackground);
+	color: var(--vscode-button-secondaryForeground);
+	border: 1px solid var(--vscode-button-border);
+	border-radius: 6px;
+	font-size: 14px;
+	cursor: pointer;
+	transition: background-color 0.2s;
+	margin-top: 8px;
+}
+
+.secondary-button:hover {
+	background: var(--vscode-button-secondaryHoverBackground);
+}
+
+.auth-help {
+	margin: 12px 0 0 0;
+	font-size: 12px;
+	color: var(--vscode-descriptionForeground);
+	text-align: center;
+}
+
+.pricing-info {
+	background: var(--vscode-editor-background);
+	border: 1px solid var(--vscode-panel-border);
+	border-radius: 6px;
+	padding: 16px;
+}
+
+.pricing-info p {
+	margin: 0 0 8px 0;
+	font-size: 14px;
+	font-weight: 500;
+	color: var(--vscode-foreground);
+}
+
+.pricing-list {
+	margin: 0 0 16px 0;
+	padding: 0 0 0 16px;
+	list-style: none;
+}
+
+.pricing-list li {
+	margin-bottom: 4px;
+	font-size: 13px;
+	color: var(--vscode-foreground);
+}
+
+.signup-bonus {
+	margin: 0 !important;
+	font-size: 13px !important;
+	color: var(--vscode-textLink-foreground) !important;
+	font-weight: 500 !important;
+}
+
+/* User Profile Styles */
+.user-section {
+	padding: 16px;
+}
+
+.user-profile {
+	display: flex;
+	align-items: center;
+	margin-bottom: 24px;
+	padding: 16px;
+	background: var(--vscode-editor-background);
+	border: 1px solid var(--vscode-panel-border);
+	border-radius: 8px;
+}
+
+.user-avatar {
+	width: 48px;
+	height: 48px;
+	border-radius: 50%;
+	background: var(--vscode-button-background);
+	color: var(--vscode-button-foreground);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 20px;
+	font-weight: 600;
+	margin-right: 16px;
+}
+
+.user-info h3 {
+	margin: 0 0 4px 0;
+	font-size: 16px;
+	color: var(--vscode-foreground);
+}
+
+.user-email {
+	margin: 0 0 8px 0;
+	font-size: 14px;
+	color: var(--vscode-descriptionForeground);
+}
+
+.plan-badge {
+	display: inline-block;
+	padding: 2px 8px;
+	background: var(--vscode-badge-background);
+	color: var(--vscode-badge-foreground);
+	border-radius: 12px;
+	font-size: 12px;
+	font-weight: 500;
+}
+
+/* Credit Meter Styles */
+.credit-meter {
+	margin-bottom: 24px;
+	padding: 16px;
+	background: var(--vscode-editor-background);
+	border: 1px solid var(--vscode-panel-border);
+	border-radius: 8px;
+}
+
+.credit-meter.low-credits {
+	border-color: var(--vscode-errorForeground);
+	background: var(--vscode-inputValidation-errorBackground);
+}
+
+.credit-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-bottom: 12px;
+}
+
+.credit-label {
+	font-size: 14px;
+	font-weight: 500;
+	color: var(--vscode-foreground);
+}
+
+.icon-button {
+	background: none;
+	border: none;
+	color: var(--vscode-foreground);
+	cursor: pointer;
+	padding: 4px;
+	border-radius: 4px;
+	font-size: 12px;
+}
+
+.icon-button:hover {
+	background: var(--vscode-toolbar-hoverBackground);
+}
+
+.credit-display {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+}
+
+.credit-amount {
+	font-size: 24px;
+	font-weight: 600;
+	color: var(--vscode-foreground);
+}
+
+.credit-status {
+	font-size: 14px;
+	font-weight: 500;
+}
+
+.credit-status.good {
+	color: var(--vscode-testing-iconPassed);
+}
+
+.credit-status.warning {
+	color: var(--vscode-errorForeground);
+}
+
+.credit-warning {
+	margin-top: 12px;
+	padding: 12px;
+	background: var(--vscode-inputValidation-warningBackground);
+	border: 1px solid var(--vscode-inputValidation-warningBorder);
+	border-radius: 6px;
+}
+
+.credit-warning p {
+	margin: 0 0 8px 0;
+	font-size: 14px;
+	color: var(--vscode-foreground);
+}
+
+/* Feature Costs Styles */
+.feature-costs {
+	margin-bottom: 24px;
+}
+
+.feature-costs h4 {
+	margin: 0 0 12px 0;
+	font-size: 16px;
+	color: var(--vscode-foreground);
+}
+
+.cost-list {
+	background: var(--vscode-editor-background);
+	border: 1px solid var(--vscode-panel-border);
+	border-radius: 6px;
+	overflow: hidden;
+}
+
+.cost-item {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	padding: 12px 16px;
+	border-bottom: 1px solid var(--vscode-panel-border);
+	font-size: 14px;
+}
+
+.cost-item:last-child {
+	border-bottom: none;
+}
+
+.cost {
+	font-weight: 500;
+	color: var(--vscode-charts-orange);
+}

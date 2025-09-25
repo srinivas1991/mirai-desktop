@@ -2,7 +2,68 @@ import * as vscode from 'vscode';
 import { JiraApiService, JiraIssue } from './jiraApiService';
 
 export class JiraChatService {
-	constructor(private jiraApi: JiraApiService) { }
+	constructor(private jiraApi: JiraApiService) {
+		console.log('💬 [JiraChat] Service initialized - uses system-wide Mirai auth');
+	}
+
+	/**
+	 * Check if user is authenticated and has enough credits for a feature
+	 */
+	private async checkCreditsAndAuth(feature: string): Promise<boolean> {
+		try {
+			// Try to get Mirai session from the system-wide authentication provider
+			let session = await vscode.authentication.getSession('mirai', [], { silent: true });
+
+			if (!session) {
+				// No session found, prompt user to sign in via the system auth
+				const authenticate = await vscode.window.showInformationMessage(
+					'You need to sign in to Mirai to use AI features',
+					'Sign In',
+					'Cancel'
+				);
+
+				if (authenticate === 'Sign In') {
+					try {
+						// This will use the system-wide Mirai auth provider
+						session = await vscode.authentication.getSession('mirai', [], { createIfNone: true });
+					} catch (error) {
+						vscode.window.showErrorMessage(`Failed to sign in to Mirai: ${error}`);
+						return false;
+					}
+				} else {
+					return false;
+				}
+			}
+
+			if (!session) {
+				return false;
+			}
+
+			// TODO: Check credits via the system auth provider
+			// For now, assume user has credits - the auth provider should handle this
+			console.log(`✅ [JiraChat] User authenticated with Mirai, proceeding with ${feature}`);
+			return true;
+		} catch (error) {
+			console.error('Failed to check Mirai authentication:', error);
+			vscode.window.showErrorMessage(`Authentication error: ${error}`);
+			return false;
+		}
+	}
+
+	/**
+	 * Deduct credits and handle errors
+	 */
+	private async deductCreditsForFeature(feature: string): Promise<boolean> {
+		try {
+			// TODO: Deduct credits via the system auth provider
+			// For now, just log the action
+			console.log(`[JiraChat] Would deduct credits for feature: ${feature} (via system auth)`);
+			return true;
+		} catch (error) {
+			vscode.window.showErrorMessage(`Failed to process credits: ${error}`);
+			return false;
+		}
+	}
 
 	public async sendIssueToChat(issueKey: string): Promise<void> {
 		try {
@@ -129,22 +190,22 @@ Generate code that addresses the requirements while being maintainable and well-
 6. Story point/time estimation accuracy
 7. Team velocity insights`;
 
-			// Try multiple chat command variations for compatibility
+			// Use the same pattern as Figma extension for Mirai chat integration
 			try {
-				await vscode.commands.executeCommand('workbench.action.chat.open', {
-					query: sprintPrompt
+				await vscode.commands.executeCommand('void.openSidebar');
+				await vscode.commands.executeCommand('void.sendChatMessage', sprintPrompt);
+				vscode.window.showInformationMessage('Current sprint analysis sent to Mirai chat! 💬');
+			} catch (commandError) {
+				// Fallback: copy to clipboard and notify user
+				await vscode.env.clipboard.writeText(sprintPrompt);
+				vscode.window.showInformationMessage(
+					'Sprint analysis copied to clipboard! Please paste it into Mirai\'s chat. 📋',
+					'Open Mirai Chat'
+				).then(action => {
+					if (action === 'Open Mirai Chat') {
+						vscode.commands.executeCommand('void.openSidebar');
+					}
 				});
-			} catch {
-				try {
-					await vscode.commands.executeCommand('workbench.panel.chat.view.copilot.focus');
-					await vscode.commands.executeCommand('workbench.action.chat.open', {
-						query: sprintPrompt
-					});
-				} catch {
-					// Fallback: just copy to clipboard and show message
-					await vscode.env.clipboard.writeText(sprintPrompt);
-					vscode.window.showInformationMessage('Sprint analysis copied to clipboard. Please paste it in your chat.');
-				}
 			}
 		} catch (error) {
 			vscode.window.showErrorMessage(`Failed to analyze sprint: ${error}`);
@@ -152,6 +213,17 @@ Generate code that addresses the requirements while being maintainable and well-
 	}
 
 	public async analyzeSpecificSprint(sprintId: string, sprintName: string): Promise<void> {
+		console.log(`🏃 [JiraChat] Sprint analysis requested for: ${sprintName} (ID: ${sprintId})`);
+		console.log(`💳 [JiraChat] Checking Mirai authentication and credits...`);
+
+		// Check authentication and credits first
+		if (!(await this.checkCreditsAndAuth('SPRINT_ANALYSIS'))) {
+			console.log(`❌ [JiraChat] Sprint analysis blocked - insufficient credits or not authenticated`);
+			return;
+		}
+
+		console.log(`✅ [JiraChat] Credit check passed, proceeding with sprint analysis...`);
+
 		try {
 			// Build JQL query to fetch ALL issues in the specific sprint (not just current user's)
 			let sprintJQL: string;
@@ -202,6 +274,11 @@ Generate code that addresses the requirements while being maintainable and well-
 8. **Recommendations** - For sprint optimization and team coordination
 
 Note: This analysis includes ALL issues in the sprint (${sprintIssues.length} total), not just individual assignments.`;
+
+			// Deduct credits before processing
+			if (!(await this.deductCreditsForFeature('SPRINT_ANALYSIS'))) {
+				return;
+			}
 
 			// Use the same pattern as Figma extension for Mirai chat integration
 			console.log('[Jira Debug] Attempting to send sprint analysis to Mirai chat...');
@@ -327,10 +404,23 @@ Consider factors like:
 - Testing requirements
 - Documentation needs`;
 
-			await vscode.commands.executeCommand('workbench.panel.chat.view.copilot.focus');
-			await vscode.commands.executeCommand('workbench.action.chat.open', {
-				query: estimationPrompt
-			});
+			// Use the same pattern as Figma extension for Mirai chat integration
+			try {
+				await vscode.commands.executeCommand('void.openSidebar');
+				await vscode.commands.executeCommand('void.sendChatMessage', estimationPrompt);
+				vscode.window.showInformationMessage(`Issue ${issueKey} complexity estimation sent to Mirai chat! 💬`);
+			} catch (commandError) {
+				// Fallback: copy to clipboard and notify user
+				await vscode.env.clipboard.writeText(estimationPrompt);
+				vscode.window.showInformationMessage(
+					`Issue ${issueKey} complexity estimation copied to clipboard! Please paste it into Mirai's chat. 📋`,
+					'Open Mirai Chat'
+				).then(action => {
+					if (action === 'Open Mirai Chat') {
+						vscode.commands.executeCommand('void.openSidebar');
+					}
+				});
+			}
 		} catch (error) {
 			vscode.window.showErrorMessage(`Failed to estimate issue complexity: ${error}`);
 		}
@@ -358,10 +448,23 @@ Format the test cases clearly with:
 - Expected results
 - Priority level`;
 
-			await vscode.commands.executeCommand('workbench.panel.chat.view.copilot.focus');
-			await vscode.commands.executeCommand('workbench.action.chat.open', {
-				query: testPrompt
-			});
+			// Use the same pattern as Figma extension for Mirai chat integration
+			try {
+				await vscode.commands.executeCommand('void.openSidebar');
+				await vscode.commands.executeCommand('void.sendChatMessage', testPrompt);
+				vscode.window.showInformationMessage(`Test cases for ${issueKey} sent to Mirai chat! 💬`);
+			} catch (commandError) {
+				// Fallback: copy to clipboard and notify user
+				await vscode.env.clipboard.writeText(testPrompt);
+				vscode.window.showInformationMessage(
+					`Test cases for ${issueKey} copied to clipboard! Please paste it into Mirai's chat. 📋`,
+					'Open Mirai Chat'
+				).then(action => {
+					if (action === 'Open Mirai Chat') {
+						vscode.commands.executeCommand('void.openSidebar');
+					}
+				});
+			}
 		} catch (error) {
 			vscode.window.showErrorMessage(`Failed to generate test cases: ${error}`);
 		}
@@ -409,10 +512,23 @@ ${this.extractTextFromDescription(issue.fields.description) || 'No description p
 
 Provide specific, actionable recommendations to make this issue more effective for development.`;
 
-			await vscode.commands.executeCommand('workbench.panel.chat.view.copilot.focus');
-			await vscode.commands.executeCommand('workbench.action.chat.open', {
-				query: improvementPrompt
-			});
+			// Use the same pattern as Figma extension for Mirai chat integration
+			try {
+				await vscode.commands.executeCommand('void.openSidebar');
+				await vscode.commands.executeCommand('void.sendChatMessage', improvementPrompt);
+				vscode.window.showInformationMessage(`Improvement suggestions for ${issueKey} sent to Mirai chat! 💬`);
+			} catch (commandError) {
+				// Fallback: copy to clipboard and notify user
+				await vscode.env.clipboard.writeText(improvementPrompt);
+				vscode.window.showInformationMessage(
+					`Improvement suggestions for ${issueKey} copied to clipboard! Please paste it into Mirai's chat. 📋`,
+					'Open Mirai Chat'
+				).then(action => {
+					if (action === 'Open Mirai Chat') {
+						vscode.commands.executeCommand('void.openSidebar');
+					}
+				});
+			}
 		} catch (error) {
 			vscode.window.showErrorMessage(`Failed to suggest improvements: ${error}`);
 		}

@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { JiraApiService, JiraIssue, JiraProject } from '../services/jiraApiService';
+import { JiraApiService, JiraIssue, JiraProject, JiraSprint } from '../services/jiraApiService';
 import { GitService, GitBranch, GitCommit, GitHubPR } from '../services/gitService';
 
 export class JiraIssueProvider implements vscode.TreeDataProvider<JiraTreeItem> {
@@ -49,6 +49,10 @@ export class JiraIssueProvider implements vscode.TreeDataProvider<JiraTreeItem> 
 				// Show epics for this project
 				const projectItem = element as JiraProjectItem;
 				return this.getEpicsForProject(projectItem.projectKey);
+			} else if (element.contextValue === 'project-sprint') {
+				// Show sprints for this project
+				const projectSprintItem = element as JiraProjectSprintItem;
+				return projectSprintItem.sprintItems;
 			} else if (element.contextValue === 'epic') {
 				// Show stories for this epic
 				const epicItem = element as JiraEpicItem;
@@ -204,17 +208,84 @@ export class JiraIssueProvider implements vscode.TreeDataProvider<JiraTreeItem> 
 
 	// Sprint methods
 	private async getSprintNodes(): Promise<JiraTreeItem[]> {
+		try {
+			console.log('[Jira Debug] Fetching sprints grouped by starred projects...');
+
+			// Fetch sprints organized by project
+			const sprintsByProject = await this.jiraApi.getSprintsByProject(10);
+			console.log(`[Jira Debug] Found sprints for ${sprintsByProject.size} projects`);
+
+			if (sprintsByProject.size === 0) {
+				console.log('[Jira Debug] No sprints found, falling back to issue-based sprint detection');
+				return this.getSprintNodesFromIssues();
+			}
+
+			// Load projects and issues to count how many issues are in each sprint
+			await this.loadData();
+			// For sprint view, we want to count ALL issues in sprints, not just user-assigned ones
+			const allIssues = this.issues; // Use all issues, not filtered ones
+
+			// Create project nodes with their sprint children
+			const projectNodes: JiraTreeItem[] = [];
+
+			for (const project of this.projects) {
+				const projectSprints = sprintsByProject.get(project.key) || [];
+
+				// Skip projects with no sprints
+				if (projectSprints.length === 0) {
+					continue;
+				}
+
+				// Count total issues across all sprints in this project
+				let totalProjectSprintIssues = 0;
+				const sprintItems: JiraTreeItem[] = [];
+
+				for (const sprint of projectSprints) {
+					// Count issues in this sprint
+					const issuesInSprint = allIssues.filter(issue => {
+						const issueSprintId = this.getIssueSprintId(issue);
+						return issueSprintId === sprint.id.toString();
+					});
+
+					totalProjectSprintIssues += issuesInSprint.length;
+
+					// Add state indicator to sprint name
+					const stateIcon = sprint.state === 'active' ? '🏃' : sprint.state === 'closed' ? '✅' : '📅';
+					const sprintName = `${stateIcon} ${sprint.name}`;
+
+					sprintItems.push(new JiraSprintItem(
+						sprint.id.toString(),
+						sprintName,
+						issuesInSprint.length
+					));
+				}
+
+				// Create a project node that will contain sprints
+				projectNodes.push(new JiraProjectSprintItem(
+					project,
+					projectSprints.length,
+					totalProjectSprintIssues,
+					sprintItems
+				));
+			}
+
+			console.log(`[Jira Debug] Created ${projectNodes.length} starred project nodes with sprints`);
+			return projectNodes;
+
+		} catch (error) {
+			console.log('[Jira Debug] Failed to fetch sprints from API, falling back to issue-based detection:', error);
+			return this.getSprintNodesFromIssues();
+		}
+	}
+
+	// Fallback method that uses the old approach of extracting sprints from issues
+	private async getSprintNodesFromIssues(): Promise<JiraTreeItem[]> {
 		await this.loadData();
 		const sprints = new Map<string, { name: string, id: string, issues: JiraIssue[] }>();
 
 		console.log('[Jira Debug] Checking sprint data for', this.getFilteredIssues().length, 'issues');
 
 		this.getFilteredIssues().forEach(issue => {
-			// Debug sprint field structure
-			if (issue.fields.sprint) {
-				console.log('[Jira Debug] Found sprint:', issue.fields.sprint);
-			}
-
 			// Try different possible sprint field structures
 			let sprint = issue.fields.sprint;
 
@@ -235,7 +306,6 @@ export class JiraIssueProvider implements vscode.TreeDataProvider<JiraTreeItem> 
 				for (const fieldName of sprintFields) {
 					const customField = (issue.fields as any)[fieldName];
 					if (customField) {
-						console.log(`[Jira Debug] Found sprint in ${fieldName}:`, customField);
 						if (Array.isArray(customField) && customField.length > 0) {
 							sprint = customField[customField.length - 1];
 						} else {
@@ -264,7 +334,7 @@ export class JiraIssueProvider implements vscode.TreeDataProvider<JiraTreeItem> 
 			}
 		});
 
-		console.log('[Jira Debug] Found sprints:', Array.from(sprints.keys()));
+		console.log('[Jira Debug] Found sprints from issues:', Array.from(sprints.keys()));
 
 		return Array.from(sprints.values()).map(sprint =>
 			new JiraSprintItem(sprint.id, sprint.name, sprint.issues.length)
@@ -765,6 +835,24 @@ class GitCommitItem extends JiraTreeItem {
 			title: 'Show Commit',
 			arguments: [commit.hash]
 		};
+	}
+}
+
+class JiraProjectSprintItem extends JiraTreeItem {
+	constructor(
+		public readonly project: JiraProject,
+		public readonly sprintCount: number,
+		public readonly totalIssues: number,
+		public readonly sprintItems: JiraTreeItem[]
+	) {
+		super(
+			`⭐ ${project.key} - ${project.name} (${sprintCount} sprints, ${totalIssues} issues)`,
+			vscode.TreeItemCollapsibleState.Collapsed,
+			'project-sprint'
+		);
+
+		this.tooltip = `Starred Project: ${project.name}\nYou have starred this project\nSprints: ${sprintCount}\nTotal Issues: ${totalIssues}`;
+		this.iconPath = new vscode.ThemeIcon('star-full', new vscode.ThemeColor('charts.yellow'));
 	}
 }
 

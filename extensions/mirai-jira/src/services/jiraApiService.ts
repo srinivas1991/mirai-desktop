@@ -71,7 +71,25 @@ export interface JiraProject {
 	projectTypeKey: string;
 	lead: {
 		displayName: string;
+		accountId?: string;
 	};
+}
+
+export interface JiraUser {
+	accountId: string;
+	displayName: string;
+	emailAddress?: string;
+}
+
+export interface JiraSprint {
+	id: number;
+	name: string;
+	state: 'closed' | 'active' | 'future';
+	startDate?: string;
+	endDate?: string;
+	completeDate?: string;
+	originBoardId?: number;
+	goal?: string;
 }
 
 export interface JiraSearchResponse {
@@ -84,6 +102,14 @@ export interface JiraSearchResponse {
 
 export interface JiraProjectsResponse {
 	values: JiraProject[];
+}
+
+export interface JiraSprintsResponse {
+	maxResults: number;
+	startAt: number;
+	total: number;
+	isLast: boolean;
+	values: JiraSprint[];
 }
 
 export interface JiraCreateIssueRequest {
@@ -309,6 +335,278 @@ export class JiraApiService {
 			console.error('Failed to fetch Jira projects:', error);
 			throw new Error(`Failed to fetch projects: ${error}`);
 		}
+	}
+
+	public async getCurrentUser(): Promise<JiraUser | null> {
+		if (!this.client) {
+			throw new Error('Jira API not configured');
+		}
+
+		try {
+			const response: AxiosResponse<JiraUser> = await this.client.get('/myself');
+			console.log('[Jira Debug] Current user info:', response.data);
+			return response.data;
+		} catch (error) {
+			console.error('Failed to fetch current user:', error);
+			return null;
+		}
+	}
+
+	public async getStarredProjects(): Promise<JiraProject[]> {
+		if (!this.client) {
+			throw new Error('Jira API not configured');
+		}
+
+		try {
+			// Get starred projects using the search endpoint with the starred filter
+			const response: AxiosResponse<{ values: JiraProject[] }> = await this.client.get('/project/search?action=browse&expand=description,lead,projectKeys&status=live,archived&properties=starred');
+			const projects = response.data.values || [];
+
+			// Alternative approach if the above doesn't work - get user property
+			if (projects.length === 0) {
+				console.log('[Jira Debug] No starred projects found with search, trying user properties...');
+
+				// Try to get user's starred projects from user properties
+				try {
+					const userPropsResponse = await this.client.get('/user/properties/jira.starredprojects');
+					const starredProjectKeys = userPropsResponse.data?.value?.projectKeys || [];
+
+					if (starredProjectKeys.length > 0) {
+						// Get full project details for starred projects
+						const allProjects = await this.getProjects();
+						const starredProjects = allProjects.filter(project => starredProjectKeys.includes(project.key));
+						console.log(`[Jira Debug] Found ${starredProjects.length} starred projects from user properties`);
+						return starredProjects;
+					}
+				} catch (propsError) {
+					console.log('[Jira Debug] Could not get starred projects from user properties:', propsError);
+				}
+			}
+
+			console.log(`[Jira Debug] Found ${projects.length} starred projects from search`);
+			return projects;
+		} catch (error) {
+			console.error('[Jira Debug] Failed to fetch starred projects:', error);
+
+			// Final fallback - get all projects (user can star them to filter next time)
+			console.log('[Jira Debug] Falling back to all projects');
+			try {
+				const allProjects = await this.getProjects();
+				console.log(`[Jira Debug] Fallback: returning ${allProjects.length} total projects`);
+				return allProjects;
+			} catch (fallbackError) {
+				console.error('[Jira Debug] Fallback also failed:', fallbackError);
+				return [];
+			}
+		}
+	}
+
+	public async getSprints(boardId?: number, maxResults: number = 10): Promise<JiraSprint[]> {
+		if (!this.client) {
+			throw new Error('Jira API not configured');
+		}
+
+		try {
+			// Create a separate client for agile API calls
+			const agileClient = this.createAgileApiClient();
+			if (!agileClient) {
+				console.log('[Jira Debug] Could not create agile API client');
+				return [];
+			}
+
+			// If no board ID is provided, try to get sprints from all boards
+			if (!boardId) {
+				// First, try to get boards to find sprints
+				console.log('[Jira Debug] Trying to fetch boards...');
+				const boardsResponse = await agileClient.get('/board');
+				const boards = boardsResponse.data.values || [];
+
+				if (boards.length === 0) {
+					console.log('[Jira Debug] No boards found');
+					return [];
+				}
+
+				console.log(`[Jira Debug] Found ${boards.length} boards`);
+
+				// Get sprints from all boards and combine them
+				const allSprints: JiraSprint[] = [];
+				for (const board of boards.slice(0, 3)) { // Limit to first 3 boards to avoid too many requests
+					try {
+						console.log(`[Jira Debug] Fetching sprints for board ${board.id} (${board.name})`);
+						const sprintResponse: AxiosResponse<JiraSprintsResponse> = await agileClient.get(`/board/${board.id}/sprint?maxResults=${maxResults}`);
+						allSprints.push(...sprintResponse.data.values);
+					} catch (boardError) {
+						console.log(`[Jira Debug] Failed to fetch sprints for board ${board.id}:`, boardError);
+						// Continue with other boards
+					}
+				}
+
+				// Sort by ID (most recent sprints typically have higher IDs) and take the most recent
+				return allSprints
+					.sort((a, b) => b.id - a.id)
+					.slice(0, maxResults);
+			}
+
+			// Get sprints for specific board
+			const response: AxiosResponse<JiraSprintsResponse> = await agileClient.get(`/board/${boardId}/sprint?maxResults=${maxResults}`);
+			return response.data.values.sort((a, b) => b.id - a.id); // Sort by ID descending (most recent first)
+		} catch (error: any) {
+			console.log('[Jira Debug] Failed to fetch sprints:', error?.response?.status, error?.message);
+			// Don't throw error - just return empty array to avoid breaking authentication
+			return [];
+		}
+	}
+
+	public async getSprintsByProject(maxResults: number = 10): Promise<Map<string, JiraSprint[]>> {
+		if (!this.client) {
+			throw new Error('Jira API not configured');
+		}
+
+		console.log('[Jira Debug] Starting getSprintsByProject for starred projects...');
+
+		try {
+			// Get starred projects directly
+			console.log('[Jira Debug] Fetching starred projects...');
+
+			const starredProjects = await this.getStarredProjects();
+			console.log(`[Jira Debug] Found ${starredProjects.length} starred projects`);
+
+			if (starredProjects.length === 0) {
+				console.log('[Jira Debug] No starred projects found');
+				return new Map();
+			}
+
+			// Log starred project names
+			starredProjects.forEach(project => {
+				console.log(`[Jira Debug] Starred project: ${project.key} - ${project.name}`);
+			});
+
+			const sprintsByProject = new Map<string, JiraSprint[]>();
+
+			// For each starred project, get recent sprints using JQL
+			for (const project of starredProjects) {
+				try {
+					console.log(`[Jira Debug] Fetching recent issues for starred project ${project.key} to extract sprints...`);
+
+					// Get recent issues from this project to extract sprint information
+					const recentIssuesJQL = `project = "${project.key}" AND sprint is not EMPTY ORDER BY updated DESC`;
+					const issuesResponse = await this.getIssues(recentIssuesJQL, 100);
+
+					console.log(`[Jira Debug] Found ${issuesResponse.issues.length} issues with sprints in starred project ${project.key}`);
+
+					// Extract unique sprints from issues
+					const sprintMap = new Map<number, JiraSprint>();
+
+					for (const issue of issuesResponse.issues) {
+						const sprints = this.extractSprintsFromIssue(issue);
+						for (const sprint of sprints) {
+							if (!sprintMap.has(sprint.id)) {
+								sprintMap.set(sprint.id, sprint);
+							}
+						}
+					}
+
+					// Convert to array and sort by ID (most recent first)
+					const projectSprints = Array.from(sprintMap.values())
+						.sort((a, b) => b.id - a.id)
+						.slice(0, maxResults);
+
+					sprintsByProject.set(project.key, projectSprints);
+					console.log(`[Jira Debug] Starred project ${project.key} has ${projectSprints.length} recent sprints`);
+
+				} catch (projectError) {
+					console.log(`[Jira Debug] Failed to get sprints for starred project ${project.key}:`, projectError);
+					sprintsByProject.set(project.key, []);
+				}
+			}
+
+			console.log(`[Jira Debug] Successfully fetched sprints for ${sprintsByProject.size} starred projects`);
+			return sprintsByProject;
+
+		} catch (error: any) {
+			console.error('[Jira Debug] Failed to fetch sprints by starred projects:', error?.response?.status, error?.message, error);
+			// Don't throw error - just return empty map
+			return new Map();
+		}
+	}
+
+	private extractSprintsFromIssue(issue: any): JiraSprint[] {
+		const sprints: JiraSprint[] = [];
+
+		// Try the standard sprint field
+		let sprintData = issue.fields.sprint;
+
+		// If sprint is not found, try custom fields
+		if (!sprintData) {
+			const sprintFields = ['customfield_10020', 'customfield_10010', 'customfield_10016'];
+			for (const fieldName of sprintFields) {
+				sprintData = issue.fields[fieldName];
+				if (sprintData) break;
+			}
+		}
+
+		if (!sprintData) return sprints;
+
+		// Handle both single sprint and array of sprints
+		const sprintArray = Array.isArray(sprintData) ? sprintData : [sprintData];
+
+		for (const sprint of sprintArray) {
+			if (sprint && sprint.id && sprint.name) {
+				sprints.push({
+					id: sprint.id,
+					name: sprint.name,
+					state: sprint.state || 'unknown',
+					startDate: sprint.startDate,
+					endDate: sprint.endDate,
+					completeDate: sprint.completeDate,
+					originBoardId: sprint.originBoardId,
+					goal: sprint.goal
+				});
+			}
+		}
+
+		return sprints;
+	}
+
+	private createAgileApiClient(): AxiosInstance | null {
+		// Check for OAuth configuration first
+		const oauthToken = this.config.get<string>('oauthAccessToken');
+		const cloudId = this.config.get<string>('cloudId');
+
+		if (oauthToken && cloudId) {
+			// OAuth authentication - Use Atlassian API gateway for agile API
+			return axios.create({
+				baseURL: `https://api.atlassian.com/ex/jira/${cloudId}/rest/agile/1.0`,
+				headers: {
+					'Authorization': `Bearer ${oauthToken}`,
+					'Accept': 'application/json',
+					'Content-Type': 'application/json',
+				},
+				timeout: 30000,
+			});
+		}
+
+		// Fallback to API token authentication
+		const baseUrl = this.config.get<string>('baseUrl');
+		const email = this.config.get<string>('email');
+		const apiToken = this.config.get<string>('apiToken');
+
+		if (!baseUrl || !email || !apiToken) {
+			return null;
+		}
+
+		return axios.create({
+			baseURL: `${baseUrl}/rest/agile/1.0`,
+			auth: {
+				username: email,
+				password: apiToken,
+			},
+			headers: {
+				'Accept': 'application/json',
+				'Content-Type': 'application/json',
+			},
+			timeout: 30000,
+		});
 	}
 
 	public async getIssues(jql?: string, maxResults: number = 50): Promise<JiraSearchResponse> {

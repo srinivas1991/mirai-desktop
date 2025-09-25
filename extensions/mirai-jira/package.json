@@ -182,6 +182,12 @@
 				"title": "Discuss with AI",
 				"category": "Mirai Jira",
 				"icon": "$(comment-discussion)"
+			},
+			{
+				"command": "mirai-jira.estimateComplexity",
+				"title": "Estimate Work",
+				"category": "Mirai Jira",
+				"icon": "$(calculator)"
 			}
 		],
 		"views": {
@@ -420,6 +426,11 @@
 					"command": "mirai-jira.discussIssueWithAI",
 					"when": "view == mirai-jira-issues && viewItem == issue",
 					"group": "ai@1"
+				},
+				{
+					"command": "mirai-jira.estimateComplexity",
+					"when": "view == mirai-jira-issues && viewItem == issue",
+					"group": "ai@2"
 				}
 			]
 		}
