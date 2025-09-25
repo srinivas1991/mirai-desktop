@@ -73,7 +73,7 @@ const MiraiAuthSection = () => {
 	if (isSignedIn) {
 		const userName = session?.account?.label || 'Unknown User'
 		const userEmail = session?.account?.id || ''
-		const userInitials = userName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
+		const userInitials = userName.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2)
 
 		return (
 			<div className='mt-8'>
@@ -791,6 +791,8 @@ const ProviderSetting = ({ providerName, settingName, subTextMd }: { providerNam
 	const accessor = useAccessor()
 	const voidSettingsService = accessor.get('IVoidSettingsService')
 	const settingsState = useSettingsState()
+	const isProduction = voidSettingsService.isProduction
+	const productionFeatures = voidSettingsService.productionFeatures
 
 	const settingValue = settingsState.settingsOfProvider[providerName][settingName] as string // this should always be a string in this component
 	if (typeof settingValue !== 'string') {
@@ -798,20 +800,36 @@ const ProviderSetting = ({ providerName, settingName, subTextMd }: { providerNam
 		return
 	}
 
+	// Check if this setting is locked in production mode
+	const isLocked = isProduction && (
+		(settingName.includes('apiKey') && !productionFeatures.allowLLMKeyConfiguration) ||
+		(settingName.includes('endpoint') && !productionFeatures.allowProviderConfiguration) ||
+		!productionFeatures.allowProviderConfiguration
+	);
+
 	// Create a stable callback reference using useCallback with proper dependencies
 	const handleChangeValue = useCallback((newVal: string) => {
+		if (isLocked) return; // Prevent changes in production mode
 		voidSettingsService.setSettingOfProvider(providerName, settingName, newVal)
-	}, [voidSettingsService, providerName, settingName]);
+	}, [voidSettingsService, providerName, settingName, isLocked]);
 
 	return <ErrorBoundary>
 		<div className='my-1'>
-			<VoidSimpleInputBox
-				value={settingValue}
-				onChangeValue={handleChangeValue}
-				placeholder={`${settingTitle} (${placeholder})`}
-				passwordBlur={isPasswordField}
-				compact={true}
-			/>
+			<div className={`relative ${isLocked ? 'opacity-50' : ''}`}>
+				<VoidSimpleInputBox
+					value={settingValue}
+					onChangeValue={handleChangeValue}
+					placeholder={isLocked ? `${settingTitle} (Locked in production)` : `${settingTitle} (${placeholder})`}
+					passwordBlur={isPasswordField}
+					compact={true}
+					disabled={isLocked}
+				/>
+				{isLocked && (
+					<div className="absolute right-2 top-1/2 transform -translate-y-1/2">
+						<Shield className="w-3 h-3 text-gray-400" />
+					</div>
+				)}
+			</div>
 			{!subTextMd ? null : <div className='py-1 px-3 opacity-50 text-sm'>
 				{subTextMd}
 			</div>}
@@ -1205,6 +1223,10 @@ const MCPServersList = () => {
 
 export const Settings = () => {
 	const isDark = useIsDark()
+	const accessor = useAccessor()
+	const voidSettingsService = accessor.get('IVoidSettingsService')
+	const isProduction = voidSettingsService.isProduction
+	const productionFeatures = voidSettingsService.productionFeatures
 	// ─── sidebar nav ──────────────────────────
 	const [selectedSection, setSelectedSection] =
 		useState<Tab>('models');
@@ -1219,12 +1241,10 @@ export const Settings = () => {
 		{ tab: 'all', label: 'All Settings' },
 	];
 	const shouldShowTab = (tab: Tab) => selectedSection === 'all' || selectedSection === tab;
-	const accessor = useAccessor()
 	const commandService = accessor.get('ICommandService')
 	const environmentService = accessor.get('IEnvironmentService')
 	const nativeHostService = accessor.get('INativeHostService')
 	const settingsState = useSettingsState()
-	const voidSettingsService = accessor.get('IVoidSettingsService')
 	const chatThreadsService = accessor.get('IChatThreadService')
 	const notificationService = accessor.get('INotificationService')
 	const mcpService = accessor.get('IMCPService')
@@ -1335,7 +1355,24 @@ export const Settings = () => {
 
 					<div className='max-w-3xl'>
 
-						<h1 className='text-2xl w-full'>{`Mirai Settings`}</h1>
+						<h1 className='text-2xl w-full flex items-center gap-2'>
+							{isProduction ? 'Mirai Settings (Production Mode)' : 'Mirai Settings'}
+							{isProduction && <Shield className="w-5 h-5 text-yellow-600" />}
+						</h1>
+
+						{isProduction && (
+							<div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-700 rounded-md p-3 my-4">
+								<div className="flex items-center gap-2">
+									<AlertCircle className="w-4 h-4 text-yellow-600" />
+									<p className="text-sm text-yellow-800 dark:text-yellow-200 font-medium">
+										Production Mode Active
+									</p>
+								</div>
+								<p className="text-xs text-yellow-700 dark:text-yellow-300 mt-1">
+									Most settings are locked for security and stability. Contact your administrator for configuration changes.
+								</p>
+							</div>
+						)}
 
 						<div className='w-full h-[1px] my-2' />
 

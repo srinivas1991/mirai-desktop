@@ -42,5 +42,11 @@
 		"https://voideditor.dev",
 		"https://github.com/voideditor/void",
 		"https://ollama.com"
-	]
+	],
+	"productionMode": {
+		"lockApiKeys": true,
+		"disableTestCommands": true,
+		"hideAdvancedSettings": true,
+		"readOnlyMode": false
+	}
 }

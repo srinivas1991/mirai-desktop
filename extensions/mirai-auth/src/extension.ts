@@ -58,34 +58,39 @@ export function activate(context: vscode.ExtensionContext) {
 		})
 	);
 
-	// Add test command to force the auth provider to show up
-	context.subscriptions.push(
-		vscode.commands.registerCommand('mirai-auth.test', async () => {
-			try {
-				console.log('🧪 Testing Mirai auth provider...');
-				const session = await vscode.authentication.getSession('mirai', [], { createIfNone: true });
-				console.log('✅ Auth test successful:', session);
-			} catch (error) {
-				console.error('❌ Auth test failed:', error);
-				vscode.window.showErrorMessage(`Mirai auth test failed: ${error}`);
-			}
-		})
-	);
+	// Only register test commands in development mode
+	const isProduction = process.env.MIRAI_PRODUCTION === 'true';
 
-	// Add URI test command to check if URI handling works
-	context.subscriptions.push(
-		vscode.commands.registerCommand('mirai-auth.testUri', async () => {
-			try {
-				console.log('🔗 Testing URI handler with fake callback...');
-				const testUri = vscode.Uri.parse('mirai://mirai.mirai-auth/auth-callback?token=test123&state=teststate&user_id=testuser');
-				await miraiAuthProvider.handleCallback(testUri);
-				console.log('✅ URI handler test completed');
-			} catch (error) {
-				console.error('❌ URI handler test failed:', error);
-				vscode.window.showErrorMessage(`URI handler test failed: ${error}`);
-			}
-		})
-	);
+	if (!isProduction) {
+		// Add test command to force the auth provider to show up
+		context.subscriptions.push(
+			vscode.commands.registerCommand('mirai-auth.test', async () => {
+				try {
+					console.log('🧪 Testing Mirai auth provider...');
+					const session = await vscode.authentication.getSession('mirai', [], { createIfNone: true });
+					console.log('✅ Auth test successful:', session);
+				} catch (error) {
+					console.error('❌ Auth test failed:', error);
+					vscode.window.showErrorMessage(`Mirai auth test failed: ${error}`);
+				}
+			})
+		);
+
+		// Add URI test command to check if URI handling works
+		context.subscriptions.push(
+			vscode.commands.registerCommand('mirai-auth.testUri', async () => {
+				try {
+					console.log('🔗 Testing URI handler with fake callback...');
+					const testUri = vscode.Uri.parse('mirai://mirai.mirai-auth/auth-callback?token=test123&state=teststate&user_id=testuser');
+					await miraiAuthProvider.handleCallback(testUri);
+					console.log('✅ URI handler test completed');
+				} catch (error) {
+					console.error('❌ URI handler test failed:', error);
+					vscode.window.showErrorMessage(`URI handler test failed: ${error}`);
+				}
+			})
+		);
+	}
 
 	console.log('✅ Mirai Authentication Provider activated');
 	console.log('👤 CHECK: Look for "Accounts" section in BOTTOM-LEFT corner (above "Manage" gear button)');

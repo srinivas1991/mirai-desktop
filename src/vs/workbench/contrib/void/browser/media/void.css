@@ -27,7 +27,7 @@
 /* Renamed from void-watermark-button to void-openfolder-button */
 .void-openfolder-button {
     padding: 8px 20px;
-    background-color: #5A4BAD;
+    background-color: #404040;
     color: white;
     border: none;
     border-radius: 6px;
@@ -37,19 +37,19 @@
 	transition: all 0.2s ease;
 }
 .void-openfolder-button:hover {
-    background-color: #6B3FCD;
+    background-color: #505050;
     transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(90, 75, 173, 0.3);
+    box-shadow: 0 4px 12px rgba(64, 64, 64, 0.3);
 }
 .void-openfolder-button:active {
-    background-color: #4A5FBD;
+    background-color: #303030;
     transform: translateY(0);
 }
 
 /* Added for Open SSH button with slightly darker color */
 .void-openssh-button {
     padding: 8px 20px;
-    background-color: #3B4A9D;
+    background-color: #2A2A2A;
     color: white;
     border: none;
     border-radius: 6px;
@@ -59,12 +59,12 @@
     transition: all 0.2s ease;
 }
 .void-openssh-button:hover {
-    background-color: #4A5FBD;
+    background-color: #303030;
     transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(59, 74, 157, 0.3);
+    box-shadow: 0 4px 12px rgba(42, 42, 42, 0.3);
 }
 .void-openssh-button:active {
-    background-color: #2A2F7D;
+    background-color: #1A1A1A;
     transform: translateY(0);
 }
 

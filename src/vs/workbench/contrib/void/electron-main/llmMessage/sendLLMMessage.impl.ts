@@ -42,6 +42,7 @@ type InternalCommonMessageParams = {
 	overridesOfModel: OverridesOfModel | undefined;
 	modelName: string;
 	_setAborter: (aborter: () => void) => void;
+	reportTokenUsage: (usage: any, requestType: 'chat' | 'completion' | 'fim') => Promise<void>;
 }
 
 type SendChatParams_Internal = InternalCommonMessageParams & {
@@ -270,7 +271,7 @@ const rawToolCallObjOfAnthropicParams = (toolBlock: Anthropic.Messages.ToolUseBl
 // ------------ OPENAI-COMPATIBLE ------------
 
 
-const _sendOpenAICompatibleChat = async ({ messages, onText, onFinalMessage, onError, settingsOfProvider, modelSelectionOptions, modelName: modelName_, _setAborter, providerName, chatMode, separateSystemMessage, overridesOfModel, mcpTools }: SendChatParams_Internal) => {
+const _sendOpenAICompatibleChat = async ({ messages, onText, onFinalMessage, onError, settingsOfProvider, modelSelectionOptions, modelName: modelName_, _setAborter, providerName, chatMode, separateSystemMessage, overridesOfModel, mcpTools, reportTokenUsage }: SendChatParams_Internal) => {
 	const {
 		modelName,
 		specialToolFormat,
@@ -337,8 +338,12 @@ const _sendOpenAICompatibleChat = async ({ messages, onText, onFinalMessage, onE
 		.create(options)
 		.then(async response => {
 			_setAborter(() => response.controller.abort())
+			let lastChunk: any = null;
+
 			// when receive text
 			for await (const chunk of response) {
+				lastChunk = chunk; // Keep track of the last chunk for usage data
+
 				// message
 				const newText = chunk.choices[0]?.delta?.content ?? ''
 				fullTextSoFar += newText
@@ -370,6 +375,16 @@ const _sendOpenAICompatibleChat = async ({ messages, onText, onFinalMessage, onE
 				})
 
 			}
+
+			// Report token usage if available in the last chunk
+			console.log('🔍 OpenAI stream completed:', { hasUsage: !!lastChunk?.usage, lastChunk });
+			if (lastChunk?.usage) {
+				console.log('📊 OpenAI response usage:', lastChunk.usage);
+				reportTokenUsage(lastChunk.usage, 'chat');
+			} else {
+				console.warn('⚠️ OpenAI response has no usage data');
+			}
+
 			// on final
 			if (!fullTextSoFar && !fullReasoningSoFar && !toolName) {
 				onError({ message: 'Void: Response from model was empty.', fullError: null })
@@ -455,7 +470,7 @@ const anthropicTools = (chatMode: ChatMode | null, mcpTools: InternalToolInfo[] 
 
 
 // ------------ ANTHROPIC ------------
-const sendAnthropicChat = async ({ messages, providerName, onText, onFinalMessage, onError, settingsOfProvider, modelSelectionOptions, overridesOfModel, modelName: modelName_, _setAborter, separateSystemMessage, chatMode, mcpTools }: SendChatParams_Internal) => {
+const sendAnthropicChat = async ({ messages, providerName, onText, onFinalMessage, onError, settingsOfProvider, modelSelectionOptions, overridesOfModel, modelName: modelName_, _setAborter, separateSystemMessage, chatMode, mcpTools, reportTokenUsage }: SendChatParams_Internal) => {
 	const {
 		modelName,
 		specialToolFormat,
@@ -567,6 +582,15 @@ const sendAnthropicChat = async ({ messages, providerName, onText, onFinalMessag
 		// console.log('TOOLS!!!!!!', JSON.stringify(response, null, 2))
 		const toolCall = tools[0] && rawToolCallObjOfAnthropicParams(tools[0])
 		const toolCallObj = toolCall ? { toolCall } : {}
+
+		// Report token usage if available
+		console.log('🔍 Anthropic finalMessage event:', { hasUsage: !!response.usage, response: response });
+		if (response.usage) {
+			console.log('📊 Anthropic response usage:', response.usage);
+			reportTokenUsage(response.usage, 'chat');
+		} else {
+			console.warn('⚠️ Anthropic response has no usage data');
+		}
 
 		onFinalMessage({ fullText, fullReasoning, anthropicReasoning, ...toolCallObj })
 	})
@@ -728,6 +752,7 @@ const sendGeminiChat = async ({
 	modelSelectionOptions,
 	chatMode,
 	mcpTools,
+	reportTokenUsage,
 }: SendChatParams_Internal) => {
 
 	if (providerName !== 'gemini') throw new Error(`Sending Gemini chat, but provider was ${providerName}`)
@@ -822,6 +847,16 @@ const sendGeminiChat = async ({
 				if (!toolId) toolId = generateUuid() // ids are empty, but other providers might expect an id
 				const toolCall = rawToolCallObjOfParamsStr(toolName, toolParamsStr, toolId)
 				const toolCallObj = toolCall ? { toolCall } : {}
+
+				// Report token usage for Gemini (estimated based on content length)
+				console.log('📊 Gemini response completed, estimating token usage');
+				const estimatedUsage = {
+					promptTokenCount: Math.ceil(messages.join(' ').length / 4), // rough estimate
+					candidatesTokenCount: Math.ceil(fullTextSoFar.length / 4), // rough estimate
+					totalTokenCount: Math.ceil((messages.join(' ').length + fullTextSoFar.length) / 4)
+				};
+				reportTokenUsage(estimatedUsage, 'chat');
+
 				onFinalMessage({ fullText: fullTextSoFar, fullReasoning: fullReasoningSoFar, anthropicReasoning: null, ...toolCallObj });
 			}
 		})
