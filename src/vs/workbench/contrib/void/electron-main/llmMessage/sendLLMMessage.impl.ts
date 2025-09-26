@@ -268,6 +268,316 @@ const rawToolCallObjOfAnthropicParams = (toolBlock: Anthropic.Messages.ToolUseBl
 }
 
 
+// ------------ BACKEND PROXY ------------
+
+const _sendBackendProxyChat = async ({ messages, onText, onFinalMessage, onError, settingsOfProvider, modelSelectionOptions, modelName: modelName_, _setAborter, providerName, chatMode, separateSystemMessage, overridesOfModel, mcpTools, reportTokenUsage }: SendChatParams_Internal) => {
+	const endpoint = 'http://localhost:3002' // Force port 3002 regardless of settings
+
+	// Get model capabilities (same as direct API calls)
+	const {
+		modelName,
+		specialToolFormat,
+		additionalOpenAIPayload,
+	} = getModelCapabilities(providerName, modelName_, overridesOfModel)
+
+	// Determine which backend provider to use based on the VS Code provider and model name
+	const backendProvider = (() => {
+		// For direct provider selections - use backend proxy naming format (openAI, anthropic, etc.)
+		if (providerName === 'anthropic') return 'anthropic'
+		if (providerName === 'openAI') return 'openAI'
+		if (providerName === 'deepseek') return 'openAI'  // These can use OpenAI-compatible format
+		if (providerName === 'groq') return 'openAI'
+		if (providerName === 'xAI') return 'openAI'
+		if (providerName === 'mistral') return 'mistral'
+		if (providerName === 'openRouter') return 'openAI'
+
+		// For backendProxy provider, determine by model name
+		if (providerName === 'backendProxy') {
+			const lowerModelName = modelName.toLowerCase()
+			if (lowerModelName.includes('claude')) {
+				return 'anthropic'
+			}
+			return 'openAI'  // Default to OpenAI for non-Claude models
+		}
+
+		return 'openAI'  // Default fallback
+	})()
+
+	// Prepare tools (same as direct API calls)
+	const potentialTools = openAITools(chatMode, mcpTools)
+	const toolsArray = potentialTools && specialToolFormat === 'openai-style' ? potentialTools : undefined
+
+	// Prepare the request payload with full context (match backend proxy field names)
+	const requestPayload = {
+		messages: messages,
+		temperature: 0.7,
+		max_tokens: 4000,
+		stream: true,
+		modelName: modelName,  // Backend proxy expects 'modelName'
+		providerName: backendProvider,  // Backend proxy expects 'providerName'
+		tools: toolsArray,  // Include tools if available
+		...additionalOpenAIPayload  // Include any additional payload
+	}
+
+	// Add system message if provided
+	if (separateSystemMessage) {
+		requestPayload.messages = [
+			{ role: 'system', content: separateSystemMessage },
+			...messages as any[]
+		]
+	}
+
+	// DEBUG: Log what we're actually sending to backend proxy
+	console.log('🔍 [VS CODE] Sending to backend proxy:', {
+		endpoint: `${endpoint}/v1/chat/completions`,
+		vsCodeProvider: providerName,
+		backendProvider: backendProvider,
+		mappedCorrectly: providerName === 'backendProxy' ? `${providerName} → ${backendProvider}` : 'direct',
+		modelName: requestPayload.modelName,
+		providerName: requestPayload.providerName
+	})
+
+	let fullTextSoFar = ''
+	let fullReasoningSoFar = ''
+	let toolName = ''
+	let toolId = ''
+	let toolParamsStr = ''
+	let abortController: AbortController | null = null
+
+	// Handle tool extraction if not using native tools
+	if (!specialToolFormat) {
+		const { newOnText, newOnFinalMessage } = extractXMLToolsWrapper(onText, onFinalMessage, chatMode, mcpTools)
+		onText = newOnText
+		onFinalMessage = newOnFinalMessage
+	}
+
+	try {
+		abortController = new AbortController()
+		_setAborter(() => abortController?.abort())
+
+		const response = await fetch(`${endpoint}/v1/chat/completions`, {
+			method: 'POST',
+			headers: {
+				'Content-Type': 'application/json',
+			},
+			body: JSON.stringify(requestPayload),
+			signal: abortController.signal,
+		})
+		console.log(`📡 [VS CODE] Response received:`, { status: response.status, ok: response.ok })
+
+		if (!response.ok) {
+			const errorText = await response.text()
+			throw new Error(`Backend proxy request failed: ${response.status} ${errorText}`)
+		}
+
+		if (!response.body) {
+			throw new Error('No response body received from backend proxy')
+		}
+
+		const reader = response.body.getReader()
+		const decoder = new TextDecoder()
+
+		while (true) {
+			const { done, value } = await reader.read()
+			if (done) break
+
+			const chunk = decoder.decode(value, { stream: true })
+			const lines = chunk.split('\n')
+
+			for (const line of lines) {
+				if (line.startsWith('data: ')) {
+					const dataStr = line.slice(6).trim()
+
+					if (dataStr === '[DONE]') {
+						// Stream completed
+						break
+					}
+
+					try {
+						const data = JSON.parse(dataStr)
+
+						if (data.error) {
+							onError({ message: `Backend proxy error: ${data.error}`, fullError: new Error(data.error) })
+							return
+						}
+
+						// Handle content (backend proxy should send simplified format)
+						if (data.content) {
+							fullTextSoFar += data.content
+							onText({
+								fullText: fullTextSoFar,
+								fullReasoning: fullReasoningSoFar,
+								toolCall: !toolName ? undefined : { name: toolName, rawParams: {}, isDone: false, doneParams: [], id: toolId },
+							})
+						}
+
+						// Handle tool calls (if backend proxy supports them in the future)
+						if (data.tool_calls) {
+							for (const tool of data.tool_calls) {
+								toolName += tool.function?.name ?? ''
+								toolParamsStr += tool.function?.arguments ?? '';
+								toolId += tool.id ?? ''
+							}
+						}
+
+						// Handle reasoning (if backend proxy supports it)
+						if (data.reasoning) {
+							fullReasoningSoFar += data.reasoning
+						}
+
+						onText({
+							fullText: fullTextSoFar,
+							fullReasoning: fullReasoningSoFar,
+							toolCall: !toolName ? undefined : { name: toolName, rawParams: {}, isDone: false, doneParams: [], id: toolId },
+						})
+					} catch (parseError) {
+						// Skip invalid JSON lines
+						console.warn('Failed to parse SSE data:', dataStr)
+					}
+				}
+			}
+		}
+
+		// Create mock token usage for reporting
+		const estimatedUsage = {
+			promptTokens: Math.ceil(JSON.stringify(messages).length / 4),
+			completionTokens: Math.ceil(fullTextSoFar.length / 4),
+			totalTokens: Math.ceil((JSON.stringify(messages).length + fullTextSoFar.length) / 4),
+			providerId: 'backendProxy',
+			modelId: modelName_,
+			requestType: 'chat' as const,
+			timestamp: new Date().toISOString(),
+		}
+
+		reportTokenUsage(estimatedUsage, 'chat')
+
+		// Process final tool call if any
+		const toolCall = toolName ? rawToolCallObjOfParamsStr(toolName, toolParamsStr, toolId) : undefined
+		const toolCallObj = toolCall ? { toolCall } : {}
+
+		onFinalMessage({
+			fullText: fullTextSoFar,
+			fullReasoning: fullReasoningSoFar,
+			anthropicReasoning: null,
+			...toolCallObj
+		})
+
+	} catch (error) {
+		if (error.name === 'AbortError') {
+			// Request was aborted, don't call onError
+			return
+		}
+		onError({ message: `Backend proxy error: ${error.message}`, fullError: error })
+	}
+}
+
+// Enhanced FIM implementation - Backend proxy now replicates exact direct OpenAI approach
+const _sendBackendProxyFIM = async (params: SendFIMParams_Internal) => {
+	const { messages: { prefix, suffix, stopTokens }, onFinalMessage, onError, _setAborter, providerName, modelName: modelName_, overridesOfModel } = params
+
+	console.log('🎯 [FIM] Using backend proxy with exact direct OpenAI replication for best quality')
+
+	// Backend proxy fallback (simplified, no heavy context)
+	const endpoint = 'http://localhost:3002' // Force port 3002 regardless of settings
+
+	// Get model capabilities and determine backend provider (same logic as chat)
+	const {
+		modelName,
+	} = getModelCapabilities(providerName, modelName_, overridesOfModel)
+
+	// Determine which backend provider to use (same mapping as chat)
+	const backendProvider = (() => {
+		// For direct provider selections - use backend proxy naming format (openAI, anthropic, etc.)
+		if (providerName === 'anthropic') return 'anthropic'
+		if (providerName === 'openAI') return 'openAI'
+		if (providerName === 'deepseek') return 'openAI'  // These can use OpenAI-compatible format
+		if (providerName === 'groq') return 'openAI'
+		if (providerName === 'xAI') return 'openAI'
+		if (providerName === 'mistral') return 'mistral'
+		if (providerName === 'openRouter') return 'openAI'
+
+		// For backendProxy provider, determine by model name
+		if (providerName === 'backendProxy') {
+			const lowerModelName = modelName.toLowerCase()
+			if (lowerModelName.includes('claude')) {
+				return 'anthropic'
+			}
+			return 'openAI'  // Default to OpenAI for non-Claude models
+		}
+
+		return 'openAI'  // Default fallback
+	})()
+
+	// Use appropriate model for FIM based on provider
+	const fimModel = backendProvider === 'anthropic' ? 'claude-3-5-haiku-20241022' : 'gpt-3.5-turbo-instruct'
+
+	// EXACT SAME request payload as direct OpenAI FIM (preserving quality) + backend proxy fields
+	const requestPayload = {
+		prefix: prefix,
+		suffix: suffix,
+		stopTokens: stopTokens,
+		max_tokens: 300,
+		temperature: 0.7, // Match direct OpenAI temperature
+		modelName: fimModel,  // Use appropriate FIM model for provider
+		providerName: backendProvider     // Use mapped backend provider
+	}
+
+	console.log('🎯 [VS CODE] Backend proxy FIM with proper provider mapping:', {
+		vsCodeProvider: providerName,
+		backendProvider: backendProvider,
+		model: fimModel,
+		prefixLength: prefix.length,
+		suffixLength: suffix?.length || 0,
+		approach: 'provider_mapped_fim'
+	})
+
+	let abortController: AbortController | null = null
+
+	try {
+		abortController = new AbortController()
+		_setAborter(() => abortController?.abort())
+
+		const response = await fetch(`${endpoint}/v1/fim/completions`, {
+			method: 'POST',
+			headers: {
+				'Content-Type': 'application/json',
+			},
+			body: JSON.stringify(requestPayload),
+			signal: abortController.signal,
+		})
+		console.log(`📡 [VS CODE] FIM Response received:`, { status: response.status, ok: response.ok })
+
+		if (!response.ok) {
+			const errorText = await response.text()
+			throw new Error(`Backend proxy FIM request failed: ${response.status} ${errorText}`)
+		}
+
+		// EXACT SAME response handling as direct OpenAI FIM (non-streaming)
+		const responseData = await response.json()
+		const fullText = responseData.choices[0]?.text || ''
+
+		console.log('✅ [VS CODE] Backend proxy FIM completed (replicating direct OpenAI):', {
+			responseLength: fullText.length,
+			approach: 'non_streaming_like_direct_openai'
+		})
+
+		// EXACT SAME final message format as direct OpenAI FIM
+		onFinalMessage({
+			fullText: fullText,
+			fullReasoning: '',
+			anthropicReasoning: null
+		})
+
+
+	} catch (error) {
+		if (error.name === 'AbortError') {
+			// Request was aborted, don't call onError
+			return
+		}
+		onError({ message: `Backend proxy FIM error: ${error.message}`, fullError: error })
+	}
+}
+
 // ------------ OPENAI-COMPATIBLE ------------
 
 
@@ -970,6 +1280,17 @@ export const sendLLMMessageToProviderImplementation = {
 	awsBedrock: {
 		sendChat: (params) => _sendOpenAICompatibleChat(params),
 		sendFIM: null,
+		list: null,
+	},
+	backendProxy: {
+		sendChat: (params) => {
+			console.log(`🔄 [VS CODE] Provider selected: backendProxy (Chat)`);
+			return _sendBackendProxyChat(params);
+		},
+		sendFIM: (params) => {
+			console.log(`🔄 [VS CODE] Provider selected: backendProxy (FIM)`);
+			return _sendBackendProxyFIM(params);
+		},
 		list: null,
 	},
 

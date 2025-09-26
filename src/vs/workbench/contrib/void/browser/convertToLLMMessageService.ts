@@ -523,7 +523,7 @@ export interface IConvertToLLMMessageService {
 	readonly _serviceBrand: undefined;
 	prepareLLMSimpleMessages: (opts: { simpleMessages: SimpleLLMMessage[], systemMessage: string, modelSelection: ModelSelection | null, featureName: FeatureName }) => { messages: LLMChatMessage[], separateSystemMessage: string | undefined }
 	prepareLLMChatMessages: (opts: { chatMessages: ChatMessage[], chatMode: ChatMode, modelSelection: ModelSelection | null }) => Promise<{ messages: LLMChatMessage[], separateSystemMessage: string | undefined }>
-	prepareFIMMessage(opts: { messages: LLMFIMMessage, }): { prefix: string, suffix: string, stopTokens: string[] }
+	prepareFIMMessage(opts: { messages: LLMFIMMessage, }): Promise<{ prefix: string, suffix: string, stopTokens: string[] }>
 }
 
 export const IConvertToLLMMessageService = createDecorator<IConvertToLLMMessageService>('ConvertToLLMMessageService');
@@ -708,20 +708,26 @@ class ConvertToLLMMessageService extends Disposable implements IConvertToLLMMess
 
 	// --- FIM ---
 
-	prepareFIMMessage: IConvertToLLMMessageService['prepareFIMMessage'] = ({ messages }) => {
-		// Get combined AI instructions with the provided aiInstructions as the base
-		const combinedInstructions = this._getCombinedAIInstructions();
+	prepareFIMMessage: IConvertToLLMMessageService['prepareFIMMessage'] = async ({ messages }) => {
+		// LEARNED: Keep FIM simple and clean - context pollution hurts quality
+		// Direct OpenAI FIM is much better than backend proxy because it's focused
 
-		let prefix = `\
-${!combinedInstructions ? '' : `\
-// Instructions:
-// Do not output an explanation. Try to avoid outputting comments. Only output the middle code.
-${combinedInstructions.split('\n').map(line => `//${line}`).join('\n')}`}
-
-${messages.prefix}`
-
+		const prefix = messages.prefix
 		const suffix = messages.suffix
-		const stopTokens = messages.stopTokens
+		// Remove aggressive stop tokens that break multiline completions
+		const stopTokens = messages.stopTokens?.filter(token =>
+			// Keep only meaningful stop tokens, not newlines
+			token !== '\n' && token !== '\r\n' && token !== '\r'
+		) || []
+
+		// Simple logging for debugging
+		console.log('🎯 [FIM] Clean message prepared:', {
+			prefixLength: prefix.length,
+			suffixLength: suffix?.length || 0,
+			stopTokenCount: stopTokens.length,
+			approach: 'clean_simple_focused'
+		})
+
 		return { prefix, suffix, stopTokens }
 	}
 

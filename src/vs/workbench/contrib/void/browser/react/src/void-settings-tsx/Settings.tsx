@@ -232,7 +232,9 @@ const RefreshModelButton = ({ providerName }: { providerName: RefreshableProvide
 	useRefreshModelListener(
 		useCallback((providerName2, refreshModelState) => {
 			if (providerName2 !== providerName) return
-			const { state } = refreshModelState[providerName]
+			const refreshState = refreshModelState[providerName]
+			if (!refreshState) return // Safety guard for non-refreshable providers
+			const { state } = refreshState
 			if (!(state === 'finished' || state === 'error')) return
 			// now we know we just entered 'finished' state for this providerName
 			setJustFinished(state)
@@ -241,7 +243,9 @@ const RefreshModelButton = ({ providerName }: { providerName: RefreshableProvide
 		}, [providerName])
 	)
 
-	const { state } = refreshModelState[providerName]
+	const refreshState = refreshModelState[providerName]
+	if (!refreshState) return null // Safety guard for non-refreshable providers
+	const { state } = refreshState
 
 	const { title: providerTitle } = displayInfoOfProviderName(providerName)
 

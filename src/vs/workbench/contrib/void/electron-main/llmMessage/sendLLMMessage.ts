@@ -33,19 +33,11 @@ export const sendLLMMessage = async ({
 
 	const { providerName, modelName } = modelSelection
 
-	console.log('🚀 sendLLMMessage called:', {
-		provider: providerName,
-		model: modelName,
-		messageType: messagesType,
-		timestamp: new Date().toISOString()
-	});
 
 	// Collect token usage data to pass to renderer process
 	let collectedTokenUsage: any = null;
-	
+
 	const reportTokenUsage = async (usage: any, requestType: 'chat' | 'completion' | 'fim') => {
-		console.log('📊 Collecting token usage data for renderer process:', { provider: providerName, usage, requestType });
-		
 		// Store the token usage data to pass to renderer process
 		collectedTokenUsage = {
 			providerId: providerName,
@@ -63,8 +55,6 @@ export const sendLLMMessage = async ({
 				...loggingExtras
 			}
 		};
-		
-		console.log('✅ Token usage data ready for renderer process reporting');
 	}
 
 	// only captures number of messages and message "shape", no actual code, instructions, prompts, etc
@@ -104,18 +94,18 @@ export const sendLLMMessage = async ({
 		const { fullText, fullReasoning, toolCall } = params
 		if (_didAbort) return
 		captureLLMEvent(`${loggingName} - Received Full Message`, { messageLength: fullText.length, reasoningLength: fullReasoning?.length, duration: new Date().getMilliseconds() - submit_time.getMilliseconds(), toolCallName: toolCall?.name })
-		
+
 		// Include token usage data for renderer process reporting
 		const finalParams = {
 			...params,
 			tokenUsage: collectedTokenUsage
 		};
-		
-		console.log('🔄 Sending onFinalMessage with token usage data:', { 
+
+		console.log('🔄 Sending onFinalMessage with token usage data:', {
 			hasTokenUsage: !!collectedTokenUsage,
-			tokenUsage: collectedTokenUsage 
+			tokenUsage: collectedTokenUsage
 		});
-		
+
 		onFinalMessage_(finalParams)
 	}
 
@@ -148,6 +138,8 @@ export const sendLLMMessage = async ({
 
 
 	try {
+		console.log(`🎯 [VS CODE] sendLLMMessage called with provider: "${providerName}", messageType: "${messagesType}"`)
+
 		const implementation = sendLLMMessageToProviderImplementation[providerName]
 		if (!implementation) {
 			onError({ message: `Error: Provider "${providerName}" not recognized.`, fullError: null })

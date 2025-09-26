@@ -52,14 +52,16 @@ export class ProductionConfigService implements IProductionConfigService {
 	}
 
 	private checkIsProduction(): boolean {
-		// Check environment variables
-		if (process.env.MIRAI_PRODUCTION === 'true') {
+		// Check environment variables (safely, as process may not be available in renderer)
+		const isProcessAvailable = typeof process !== 'undefined' && process.env;
+		if (isProcessAvailable && process.env.MIRAI_PRODUCTION === 'true') {
 			return true;
 		}
 
 		// Check if built and not in development
 		const isBuilt = this.environmentService.isBuilt;
-		const isDev = this.environmentService.isExtensionDevelopment || process.env.VSCODE_DEV || process.env.NODE_ENV === 'development';
+		const isDev = this.environmentService.isExtensionDevelopment ||
+			(isProcessAvailable && (process.env.VSCODE_DEV || process.env.NODE_ENV === 'development'));
 
 		// Production if built and quality is stable/insider and not in dev mode
 		const isProductionQuality = this.productService.quality === 'stable' || this.productService.quality === 'insider';
