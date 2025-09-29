@@ -67,6 +67,7 @@ export const defaultProviderSettings = {
 	},
 	backendProxy: {
 		endpoint: 'http://localhost:3002',
+		apiKey: '', // For production use - user's API key for remote backend
 	},
 
 } as const
@@ -1565,12 +1566,11 @@ export const getModelCapabilities = (
 
 	const baseCapabilities = { modelName, ...defaultModelOptions, ...overrides, isUnrecognizedModel: true as const };
 
-	// Special handling for backendProxy - only enable FIM for models that natively support it
+	// Special handling for backendProxy - enable FIM for all models since backend proxy can handle conversion
 	if (providerName === 'backendProxy') {
-		// For unrecognized models, assume no FIM support
 		return {
 			...baseCapabilities,
-			supportsFIM: false,
+			supportsFIM: true, // Backend proxy supports FIM for all models
 		};
 	}
 
